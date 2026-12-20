@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {MODEL,PRESETS,presetScores,calculate} from '../src/components/grade-tracker/tracker.mjs';
-const expected={half:[2000,50,'F'],c8:[2160,54,'F'],two:[2320,58,'F'],three:[2480,62,'D'],pass:[2400,60,'D'],a:[3800,95,'A'],zero:[0,0,'F'],full:[4000,100,'A']};
+const expected={half:[2000,50,'F'],c8:[2160,54,'F'],two:[2320,58,'F'],three:[2480,62,'D'],pass:[2400,60,'D'],a:[3850,96.25,'A'],zero:[0,0,'F'],full:[4000,100,'A']};
 for(const [key] of PRESETS){const r=calculate(presetScores(key));assert.deepEqual([r.points,r.percent,r.grade],expected[key]);assert.equal(r.counts.filter(x=>!x).length,3);}
 const half=presetScores('half');assert.deepEqual(calculate(half).counts.slice(0,8),[true,true,true,true,true,false,false,false]);
 for(const bad of [-1,321,NaN,160.1,'160',null]){const a=[...half];a[0]=bad;assert.equal(calculate(a),null)}

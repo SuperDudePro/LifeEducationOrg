@@ -21,15 +21,15 @@ const post: LifeEducationPost = {
 
       <p>I teach high school, and I had considerable freedom in designing my course. The school established the grading categories and their respective weights. Unfortunately, we didn&#39;t get the percentages until after the school year had started, which was a problem for me because I was designing backward from a fixed number of points. Once I had the percentages, I could finish the design.</p>
 
-      <p>For the quarter we&#39;re looking at, this was the result:</p>
+      <p>Here is the current (Q3) point distribution. My classroom observations come from Q2, when the summatives were weighted differently:</p>
 
-      <div className="aqr-article-table" role="region" aria-label="Quarter 2 point distribution" tabIndex={0}>
-        <table aria-label="Quarter 2 point distribution">
+      <div className="aqr-article-table" role="region" aria-label="Quarter 3 point distribution" tabIndex={0}>
+        <table aria-label="Quarter 3 point distribution">
           <thead><tr><th scope="col">Category</th><th scope="col">Assignments</th><th scope="col">Points that count</th><th scope="col">Share of tracker total</th></tr></thead>
           <tbody>
             <tr><td>Classwork / Learning Catchers</td><td>Eight at 320 points each; best five count</td><td>1,600</td><td>40%</td></tr>
             <tr><td>Formative assessments</td><td>Four at 150 points each</td><td>600</td><td>15%</td></tr>
-            <tr><td>Summative assessments</td><td>Six worth 250, 300, 300, 300, 250, and 400 points</td><td>1,800</td><td>45%</td></tr>
+            <tr><td>Summative assessments</td><td>Six at 300 points each</td><td>1,800</td><td>45%</td></tr>
             <tr><td><strong>Total</strong></td><td><strong>18 assignment opportunities</strong></td><td><strong>4,000</strong></td><td><strong>100%</strong></td></tr>
           </tbody>
         </table>
@@ -49,7 +49,11 @@ const post: LifeEducationPost = {
 
       <p>Our grading environment includes a 50% minimum. There was disagreement in the building over what that meant for an assignment that was never submitted. Some people understood it to mean that even missing work should receive 50%. I understood the boundary differently, and I built my course around it: if you submit an assessment and earn less than half the points, you get half. If you never submit it, you get zero. That&#39;s how I administered the floor in this classroom; I&#39;m not claiming that I&#39;ve settled every interpretation of district policy.</p>
 
-      <p>Think about the alternative of giving 50% for a reasonable attempt. What constitutes an attempt? If a student writes “go fuck yourself” in every answer field, does that qualify? If the student types a few mathematical symbols instead, does that make it more of an attempt? Neither gives me evidence that the student understands the mathematics. Now I have to decide which performance of trying looks convincing enough to deserve half credit.</p>
+      <p>If a student took the time to type "go fuck yourself" in every answer box, I&#39;d actually be impressed. And I&#39;d absolutely give them the 50%.</p>
+
+      <p>I&#39;ve taught my students that if they don&#39;t know an answer, they can type "IDK," submit the assignment, and come back to it later. Literally one character satisfies the required text field. Choosing any answer satisfies a multiple-choice question. That&#39;s how low the procedural hurdle is.</p>
+
+      <p>I&#39;m not asking them to convince me they&#39;re trying. I&#39;m giving them a starting point from which they can improve.</p>
 
       <p>I set the line at a clear action: submit something. I assumed it would be an almost insignificant requirement. The form was there, the student had time in class, and I could help if they needed help. Once there was a submission, we had something to respond to, correct, and build on.</p>
 
@@ -63,15 +67,15 @@ const post: LifeEducationPost = {
 
       <h2>Play with the numbers</h2>
 
-      <p>Here is the actual point distribution from that quarter, reproduced without any student records. Start by setting the What If score for every assignment to exactly half its possible points. This is a hypothetical forecast, not a real student&#39;s grade. In my classroom it assumes that the student submits every assignment and receives at least the floor; simply leaving an assignment missing would earn zero.</p>
+      <p>Here is the current point distribution, reproduced without any student records. Start by setting the What If score for every assignment to exactly half its possible points. This is a hypothetical forecast, not a real student&#39;s grade. In my classroom it assumes that the student submits every assignment and receives at least the floor; simply leaving an assignment missing would earn zero.</p>
 
       <p>The result is 2,000 points out of 4,000, or 50%.</p>
 
-      <p>Now complete the final Catcher, C8, for all 320 points. That assignment was a quarter-end reflection. Genuine completion earned full credit, regardless of whether a student&#39;s opinions were favorable. The hypothetical grade moves to 54%.</p>
+      <p>Now give the final Catcher, C8, all 320 points. In Q2, this was a quarter-end reflection. Genuine completion earned full credit, regardless of whether a student&#39;s opinions were favorable. Applying that same example to the current model, the hypothetical grade moves to 54%.</p>
 
       <p>Complete two other Catchers at full credit and leave every other score at half. The student now has 2,480 points, or 62%. That&#39;s a passing grade. Only three of the 18 assignment scores rose above the floor. Some of the Catchers ask students for evidence or explanations, so completing them properly isn&#39;t literally the same as pressing Submit on an empty assessment. But the remaining assessments in this example need provide no credit above the floor.</p>
 
-      <p>You can get there another way. Leave C8 at full credit, earn 400 on the largest summative, and improve any other still-counted assessment by 40 points above the floor. You have exactly 2,400 points. There&#39;s nothing wrong with concentrating effort on work that produces the largest improvement. The question is what that particular combination demonstrates about the student&#39;s learning.</p>
+      <p>You can get there another way. Leave C8 at full credit, earn 300 on S6, and earn 240 on S1 (90 points above the floor). You have exactly 2,400 points. There&#39;s nothing wrong with concentrating effort on work that produces the largest improvement. The question is what that particular combination demonstrates about the student&#39;s learning.</p>
 
       <div className="aqr-article-table" role="region" aria-label="What If scenarios and projected grades" tabIndex={0}>
         <table aria-label="What If scenarios and projected grades">
@@ -81,18 +85,18 @@ const post: LifeEducationPost = {
             <tr><td>C8 at full credit, everything else at half</td><td>2,160</td><td>54%</td></tr>
             <tr><td>Two Catchers at full credit, everything else at half</td><td>2,320</td><td>58%</td></tr>
             <tr><td>C8 and two other Catchers at full credit, everything else at half</td><td>2,480</td><td>62%</td></tr>
-            <tr><td>C8 and S6 at full credit, plus 40 points above the floor on another counted assessment</td><td>2,400</td><td>60%</td></tr>
+            <tr><td>C8 and S6 at full credit, plus 240 points on S1</td><td>2,400</td><td>60%</td></tr>
           </tbody>
         </table>
       </div>
 
       <GradeTrackerEmbed />
 
-      <p>Use the tracker above to change any of the 18 scores, reset the model, or try one of the example paths. If you would rather work with the full spreadsheet, <a href="/grade-tracker/AQR_Q2_Grade_Tracker.xlsx">download a generic copy of the Q2 AQR Grade Tracker</a>. You can enter actual points in one column and explore a different outcome in the What If column. There is also a <a href="/grade-tracker/AQR_Q2_Interactive_Grade_Tracker.html">standalone interactive version</a>.</p>
+      <p>Use the tracker above to change any of the 18 scores, reset the model, or try one of the example paths. If you would rather work with the full spreadsheet, <a href="/grade-tracker/AQR_Q2_Grade_Tracker.xlsx" download="AQR_Q3_Grade_Tracker.xlsx">download a generic copy of the Q3 AQR Grade Tracker</a>. You can enter actual points in one column and explore a different outcome in the What If column. There is also a <a href="/grade-tracker/AQR_Q2_Interactive_Grade_Tracker.html">standalone interactive version</a>.</p>
 
-      <p>If you&#39;re interested in how I introduce the tracker to students, the <a href="https://appliedquantitativereasoning.com/grade-tracker">AQR student grade-tracker page</a> and <a href="https://youtu.be/amafhrOgCcQ">short instructional video</a> show the Q3 version. The process is the same, but the summative point distribution differs from the Q2 example here.</p>
+      <p>If you&#39;re interested in how I introduce the tracker to students, the <a href="https://appliedquantitativereasoning.com/grade-tracker">AQR student grade-tracker page</a> and <a href="https://youtu.be/amafhrOgCcQ">short instructional video</a> show the same Q3 version.</p>
 
-      <p>Try it with an A in mind, too. If every counted assignment were at full credit except for the 400-point summative, which received the 50% floor, the result would still be 95%. A student who had done excellent work elsewhere could effectively skip that assessment by submitting something very poor and accepting the floor. I watched strong students make decisions along these lines. The arithmetic doesn&#39;t tell us whether they already knew what was being assessed, didn&#39;t have time for it, or simply decided it was a poor use of their remaining effort.</p>
+      <p>Try it with an A in mind, too. If every counted assignment were at full credit except for one 300-point summative, which received the 50% floor, the result would still be 96.25%. A student who had done excellent work elsewhere could effectively skip that assessment by submitting something very poor and accepting the floor. I watched strong students make decisions along these lines. The arithmetic doesn&#39;t tell us whether they already knew what was being assessed, didn&#39;t have time for it, or simply decided it was a poor use of their remaining effort.</p>
 
       <p>That&#39;s why I don&#39;t think this is a story exclusively about struggling students. The rules apply across the entire grading spectrum. Students have always been able to play the numbers game. The 50% floor changes the numbers in that game.</p>
 
@@ -102,6 +106,14 @@ const post: LifeEducationPost = {
 
       <p>I tell students to use the tracker to decide what they want and figure out the most efficient way to get there. Some want an A. Some want to pass. Some are in a position where they need to catch up and can&#39;t do everything at once. That&#39;s quantitative reasoning. It involves identifying a goal, recognizing the constraints, comparing the available options, and choosing what to do next.</p>
 
+      <p>I used exactly this kind of decision-making in college, long before I&#39;d encountered a 50% minimum. If I knew I could score 30% on a final and still get an A in the course, I didn&#39;t spend much time worrying about that final. I concentrated my effort where it would make a difference.</p>
+
+      <p>Telling students to do their best on everything sounds admirable until you consider that they have finite time and competing priorities. It pretends there are no trade-offs.</p>
+
+      <p>The grade tracker is a decision-making model. Identifying a goal, evaluating your options, and deciding where to invest your time is a capability I actively want my students to develop.</p>
+
+      <p>The 50% floor changes the mathematics of those decisions. It doesn&#39;t change the value of being able to make them.</p>
+
       <PostFigure src={bodyImage3} alt="A thoughtful student uses a calculator and a checklist headed Goal: D, with three items checked and a clock nearby." />
 
       <p>I encourage them to learn, too. I want students to become more capable and independent. But if a student&#39;s goal is to pass, and their chosen path fulfills the rules I established, I&#39;m not going to pretend that they have a moral obligation to maximize every single assignment. If they could legitimately finish the quarter early and spend the rest of it in Hawaii, good for them. As far as earning the grade is concerned, they did what the system required. Attendance rules and other school obligations are a separate matter.</p>
@@ -110,7 +122,13 @@ const post: LifeEducationPost = {
 
       <h2>What are we calling equity?</h2>
 
-      <p>I&#39;m sympathetic to making a failed test recoverable. Students shouldn&#39;t be left with no realistic way back from an early mistake. I give students considerable opportunity to revise work and improve their scores. I&#39;m also sympathetic to designing courses and assessments so that a student&#39;s ability to demonstrate understanding isn&#39;t unnecessarily constrained by their circumstances.</p>
+      <p>I&#39;m sympathetic to making a failed test recoverable. Students shouldn&#39;t be left with no realistic way back from an early mistake.</p>
+
+      <p>I let students resubmit their assessments as many times as they like, and I give them feedback each time. The goal isn&#39;t to make them dependent on revision. It&#39;s to help them get better at doing things right the first time. And they are getting better.</p>
+
+      <p>Most students don&#39;t go back and correct their work. That&#39;s their choice. But the opportunity is there.</p>
+
+      <p>I&#39;m also sympathetic to designing courses and assessments so that a student&#39;s ability to demonstrate understanding isn&#39;t unnecessarily constrained by their circumstances.</p>
 
       <p>But if changing the scoring rules results in more passing grades, that alone tells me nothing about whether more students learned. Lowering a threshold can make it easier for people to cross it. Maybe that&#39;s exactly the outcome we want. If so, let&#39;s say so.</p>
 

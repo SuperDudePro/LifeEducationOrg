@@ -6,7 +6,7 @@ const workbook = '/grade-tracker/AQR_Q2_Grade_Tracker.xlsx';
 const expected = {
   half: ['50%', 'F', '2,000'], c8: ['54%', 'F', '2,160'],
   two: ['58%', 'F', '2,320'], three: ['62%', 'D', '2,480'],
-  pass: ['60%', 'D', '2,400'], a: ['95%', 'A', '3,800'],
+  pass: ['60%', 'D', '2,400'], a: ['96.25%', 'A', '3,850'],
   zero: ['0%', 'F', '0'], full: ['100%', 'A', '4,000'],
 };
 const imageSizes = [[1600,900],...Array.from({length:4},()=>[1200,900])];
@@ -63,7 +63,7 @@ export async function testGradeTrackerBrowser({ browser, origin, axeSource }) {
       const downloadPromise=page.waitForEvent('download');
       await tracker.locator('[data-download]').click();
       const download=await downloadPromise;
-      assert.equal(download.suggestedFilename(),'AQR_Q2_Grade_Tracker.xlsx');
+      assert.equal(download.suggestedFilename(),'AQR_Q3_Grade_Tracker.xlsx');
       assert.deepEqual(readFileSync(await download.path()),files);
       const sizes=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,tracker:document.querySelector('.aqr-grade-tracker').clientWidth,trackerScroll:document.querySelector('.aqr-grade-tracker').scrollWidth}));
       assert.ok(sizes.document<=sizes.viewport+2,JSON.stringify(sizes));
