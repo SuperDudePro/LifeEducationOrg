@@ -30,6 +30,7 @@ export function createRedisHealthHandler({
   fetcher = globalThis.fetch,
   logger = console,
   now = () => new Date(),
+  delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
   return async function handler(request, response) {
     response.setHeader("Cache-Control", "no-store");
@@ -44,8 +45,9 @@ export function createRedisHealthHandler({
     }
 
     const checkedAt = now().toISOString();
+    let attempts = 0;
     const report = (status, reason) => {
-      const evidence = { job: JOB, status, checkedAt, ...(reason ? { reason } : {}) };
+      const evidence = { job: JOB, status, checkedAt, attempts, ...(reason ? { reason } : {}) };
       if (status === "ok") logger.info(JSON.stringify(evidence));
       else logger.error(JSON.stringify(evidence));
       return response.status(status === "ok" ? 200 : 503).json({
@@ -57,28 +59,47 @@ export function createRedisHealthHandler({
     const token = env.KV_REST_API_READ_ONLY_TOKEN;
     if (!url || !token) return report("error", "redis_configuration_missing_or_invalid");
 
-    try {
-      const result = await fetcher(url, {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + token,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(["EXISTS", HEALTH_KEY]),
-        signal: AbortSignal.timeout(5_000),
-        redirect: "error",
-        cache: "no-store",
-      });
-      if (!result.ok) return report("error", "redis_http_failure");
-      const payload = await result.json();
-      if (payload?.error || (payload?.result !== 0 && payload?.result !== 1)) {
+    // At most one retry for transport failures, throttling, or provider 5xx.
+    // Every attempt is read-only and idempotent; no retry on bad auth/config.
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      attempts = attempt;
+      let result;
+      try {
+        result = await fetcher(url, {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(["EXISTS", HEALTH_KEY]),
+          signal: AbortSignal.timeout(5_000),
+          redirect: "error",
+          cache: "no-store",
+        });
+      } catch {
+        if (attempt === 1) { await delay(250); continue; }
+        return report("error", "redis_request_failed");
+      }
+      if (!result.ok) {
+        if (attempt === 1 && (result.status === 429 || result.status >= 500)) {
+          await delay(250);
+          continue;
+        }
+        return report("error", "redis_http_failure");
+      }
+
+      try {
+        const payload = await result.json();
+        if (payload?.error || (payload?.result !== 0 && payload?.result !== 1)) {
+          return report("error", "redis_invalid_reply");
+        }
+        return report("ok");
+      } catch {
+        // Do not print provider payloads, URLs, credentials or exception text.
         return report("error", "redis_invalid_reply");
       }
-      return report("ok");
-    } catch {
-      // Do not print provider payloads, URLs, credentials or exception text.
-      return report("error", "redis_request_failed");
     }
+    return report("error", "redis_request_failed");
   };
 }
 
