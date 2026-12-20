@@ -82,6 +82,33 @@ test('valid current-standard LifeEducation post passes', () => {
   assert.deepEqual(scan.posts[0].defects, []);
 });
 
+test('public downloads and standalone tools are valid without sitemap entries', () => {
+  const root = createRepo();
+  const folder = path.join(root, 'public', 'grade-tracker');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, 'tracker.xlsx'), 'fixture');
+  fs.writeFileSync(path.join(folder, 'tracker.html'), '<html></html>');
+  const post = path.join(root, 'src/content/posts/valid-post/index.tsx');
+  fs.writeFileSync(post, fs.readFileSync(post, 'utf8').replace('Write to me.</a></p>', 'Write to me.</a></p><p><a href="/grade-tracker/tracker.xlsx">Download</a><a href="https://www.lifeeducation.org/grade-tracker/tracker.html">Open</a></p>'));
+  assert.deepEqual(scanLifeEducation(root).posts[0].defects, []);
+});
+
+test('missing files, directories, and public symlinks outside the site still fail', () => {
+  const root = createRepo();
+  const folder = path.join(root, 'public', 'grade-tracker');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(root, 'outside.xlsx'), 'fixture');
+  fs.symlinkSync(path.join(root, 'outside.xlsx'), path.join(folder, 'escape.xlsx'));
+  const post = path.join(root, 'src/content/posts/valid-post/index.tsx');
+  fs.writeFileSync(post, fs.readFileSync(post, 'utf8').replace('Write to me.</a></p>', 'Write to me.</a></p><p><a href="/grade-tracker/missing.xlsx">Missing</a><a href="/grade-tracker">Directory</a><a href="/grade-tracker/escape.xlsx">Outside</a></p>'));
+  const defects = scanLifeEducation(root).posts[0].defects;
+  assert.deepEqual(defects.map(x => [x.ruleId, x.signature]), [
+    ['link.internal.route', '/grade-tracker'],
+    ['link.internal.route', '/grade-tracker/escape.xlsx'],
+    ['link.internal.route', '/grade-tracker/missing.xlsx'],
+  ]);
+});
+
 test('author may choose zero, one, three, or four body images', () => {
   for (const count of [0, 1, 3, 4]) {
     const scan = scanLifeEducation(createRepo({ count }));
