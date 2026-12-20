@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { testGradeTrackerBrowser } from './test-grade-tracker-browser.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const dist = join(root, 'dist');
@@ -152,6 +153,8 @@ try {
       } catch (error) { failures.push(`${path}: mobile ${error.message}`); }
       finally { await page.close(); }
     }
+    try { report.gradeTracker = await testGradeTrackerBrowser({ browser, origin, axeSource }); }
+    catch (error) { failures.push('Grade tracker regression: ' + error.stack); }
   } finally { await browser.close(); }
 } finally {
   try { process.kill(-server.pid); } catch { /* preview already exited */ }
