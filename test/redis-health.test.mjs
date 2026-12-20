@@ -30,6 +30,7 @@ function harness({ overrides = {}, fetcher, req = request } = {}) {
     },
     logger: { info: (msg) => logs.push(msg), error: (msg) => logs.push(msg) },
     now,
+    delay: async () => {},
   });
   return { run: () => handler(req, res), res, calls, logs };
 }
@@ -49,7 +50,7 @@ test("authorized production check uses exactly one read-only command and no key 
   assert.equal(init.redirect, "error");
   assert.ok(init.signal instanceof AbortSignal);
   const logged = JSON.parse(h.logs[0]);
-  assert.deepEqual(logged, {job: "wilbert.redis_health", status: "ok", checkedAt: now().toISOString()});
+  assert.deepEqual(logged, {job: "wilbert.redis_health", status: "ok", checkedAt: now().toISOString(), attempts: 1});
   assert.ok(!h.logs.join("").includes(env.KV_REST_API_READ_ONLY_TOKEN));
 });
 
@@ -108,16 +109,34 @@ test("provider errors, transport and malformed replies fail with sanitized evide
     [async () => ({ ok: true, json: async () => ({ result: "0" }) }), "redis_invalid_reply"],
     [async () => ({ ok: true, json: async () => ({ result: 2 }) }), "redis_invalid_reply"],
     [async () => { throw new Error("credential should never be logged"); }, "redis_request_failed"],
-    [async () => ({ ok: true, json: async () => { throw new Error("private body"); } }), "redis_request_failed"],
+    [async () => ({ ok: true, json: async () => { throw new Error("private body"); } }), "redis_invalid_reply"],
   ]) {
     const h = harness({ fetcher });
     await h.run();
     assert.equal(h.res.code, 503);
     assert.equal(h.res.body.reason, reason);
-    assert.equal(h.calls.length, 1);
+    assert.equal(h.calls.length, reason === "redis_request_failed" ? 2 : 1);
     assert.equal(JSON.parse(h.logs[0]).reason, reason);
     assert.ok(!h.logs.join("").includes("private"));
     assert.ok(!h.logs.join("").includes("credential"));
+  }
+});
+
+test("transient failure retries once and logs one final result", async () => {
+  for (const status of [429, 500, 503]) {
+    let count = 0;
+    const recovered = harness({ fetcher: async () => ++count === 1
+      ? { ok: false, status } : { ok: true, json: async () => ({ result: 0 }) } });
+    await recovered.run();
+    assert.equal(recovered.res.code, 200);
+    assert.equal(recovered.calls.length, 2);
+    assert.equal(recovered.logs.length, 1);
+    assert.equal(JSON.parse(recovered.logs[0]).attempts, 2);
+    const failed = harness({ fetcher: async () => ({ ok: false, status }) });
+    await failed.run();
+    assert.equal(failed.res.code, 503);
+    assert.equal(failed.calls.length, 2);
+    assert.equal(JSON.parse(failed.logs[0]).attempts, 2);
   }
 });
 
