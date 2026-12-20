@@ -177,6 +177,21 @@ function localHrefPath(href) {
   }
 }
 
+// Downloadable assets and stand-alone tools are served directly from public/.
+// They are not generated editorial routes, so they must not be added to the
+// sitemap simply to satisfy link validation. Require a real, contained file.
+function publicFileExists(root, pathname) {
+  try {
+    const publicRoot = fs.realpathSync(path.join(root, 'public'));
+    const candidate = fs.realpathSync(path.resolve(publicRoot, '.' + decodeURIComponent(pathname)));
+    const relative = path.relative(publicRoot, candidate);
+    if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return false;
+    return fs.statSync(candidate).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function priorityFor(defects) {
   if (!defects.length) return 'current';
   if (defects.some((value) =>
@@ -373,7 +388,7 @@ export function scanLifeEducation(root = process.cwd()) {
         } catch {
           // The malformed case is handled above.
         }
-      } else if (local && routes.size && !routes.has(local)) {
+      } else if (local && routes.size && !routes.has(local) && !publicFileExists(root, local)) {
         add('link.internal.route', href, `Internal link is absent from the sitemap: ${href}.`);
       }
     }

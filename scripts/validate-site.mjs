@@ -7,7 +7,7 @@ const ROOT = process.cwd();
 const PUBLIC = resolve('public');
 const DIST = resolve('dist');
 const errors = [];
-const assetExts = new Set(['.avif', '.css', '.gif', '.html', '.ico', '.jpeg', '.jpg', '.json', '.pdf', '.png', '.svg', '.txt', '.webp', '.xml', '.zip']);
+const assetExts = new Set(['.avif', '.css', '.gif', '.html', '.ico', '.jpeg', '.jpg', '.json', '.pdf', '.png', '.svg', '.txt', '.webp', '.xml', '.xlsx', '.zip']);
 const sourceExts = new Set(['.css', '.html', '.js', '.jsx', '.md', '.mjs', '.ts', '.tsx']);
 
 const rel = (path) => relative(ROOT, path).split(sep).join('/');
@@ -140,7 +140,9 @@ function validateTarget(source, raw) {
   const ext = extname(decoded).toLowerCase();
   if (ext && assetExts.has(ext)) {
     const asset = join(PUBLIC, ...normalizeRoute(decoded).slice(1).split('/'));
-    if (!existsSync(asset)) fail(source, target, `missing public asset (${rel(asset)})`);
+    if (!existsSync(asset) || !statSync(asset).isFile()) fail(source, target, `missing public asset (${rel(asset)})`);
+    const builtAsset = join(DIST, ...normalizeRoute(decoded).slice(1).split('/'));
+    if (!existsSync(builtAsset) || !statSync(builtAsset).isFile()) fail(source, target, `missing built asset (${rel(builtAsset)})`);
     return;
   }
   const route = normalizeRoute(decoded);
