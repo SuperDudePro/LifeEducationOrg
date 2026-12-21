@@ -1,3 +1,4 @@
+import { classifyPublicResource } from './public-resource.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -174,21 +175,6 @@ function localHrefPath(href) {
     return false;
   } catch {
     return undefined;
-  }
-}
-
-// Downloadable assets and stand-alone tools are served directly from public/.
-// They are not generated editorial routes, so they must not be added to the
-// sitemap simply to satisfy link validation. Require a real, contained file.
-function publicFileExists(root, pathname) {
-  try {
-    const publicRoot = fs.realpathSync(path.join(root, 'public'));
-    const candidate = fs.realpathSync(path.resolve(publicRoot, '.' + decodeURIComponent(pathname)));
-    const relative = path.relative(publicRoot, candidate);
-    if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return false;
-    return fs.statSync(candidate).isFile();
-  } catch {
-    return false;
   }
 }
 
@@ -388,8 +374,12 @@ export function scanLifeEducation(root = process.cwd()) {
         } catch {
           // The malformed case is handled above.
         }
-      } else if (local && routes.size && !routes.has(local) && !publicFileExists(root, local)) {
-        add('link.internal.route', href, `Internal link is absent from the sitemap: ${href}.`);
+      } else if (local) {
+        const resource = classifyPublicResource(root, local);
+        if (resource.kind === 'invalid' || (resource.kind === 'asset' && !resource.source)
+            || (resource.kind === 'route' && routes.size && !routes.has(local))) {
+          add('link.internal.route', href, `Internal link is neither an existing public file nor a sitemap route: ${href}.`);
+        }
       }
     }
 
