@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { candidateBaseline, evaluateBaseline, retrofitQueue, scanLifeEducation } from '../scripts/post-contract.mjs';
 
 function webpFixture(width, height) {
@@ -172,4 +174,33 @@ test('retrofit queue is newest-first and advances only after baseline retirement
   assert.equal(retrofitQueue(scan, baseline)[0].slug, 'newer');
   delete baseline.entries.newer;
   assert.equal(retrofitQueue(scan, baseline)[0].slug, 'older');
+});
+
+test('canonical sitemap regeneration and post contract distinguish encoded routes from required raw downloads', (t) => {
+  const root = createRepo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const post = path.join(root, 'src/content/posts/valid-post/index.tsx');
+  fs.writeFileSync(path.join(root, 'public/sitemap.xml'), '<urlset><loc>https://www.lifeeducation.org/old</loc></urlset>');
+  fs.mkdirSync(path.join(root, 'public/downloads'), { recursive: true });
+  const file = path.join(root, 'public/downloads/worksheet');
+  fs.writeFileSync(file, 'actual worksheet');
+  fs.writeFileSync(post, fs.readFileSync(post, 'utf8').replace('Write to me.</a></p>',
+    'Write to me.</a></p><p><a href="/posts/%76alid-post">Post</a><a href="/downloads/worksheet">Download</a></p>'));
+
+  fs.mkdirSync(path.join(root, 'src/data'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'src/data/domainsData.ts'), 'const domains = [{"slug": "fixture-domain"}];');
+
+  const generator = fileURLToPath(new URL('../scripts/generate-sitemap.mjs', import.meta.url));
+  const generated = spawnSync(process.execPath, [generator], { cwd: root, encoding: 'utf8' });
+  assert.equal(generated.status, 0, generated.stderr);
+  assert.match(fs.readFileSync(path.join(root, 'public/sitemap.xml'), 'utf8'), /\/posts\/valid-post/);
+  const linkDefects = () => scanLifeEducation(root).posts[0].defects.filter(x => x.ruleId === 'link.internal.route').map(x => x.signature);
+  assert.deepEqual(linkDefects(), []);
+  fs.writeFileSync(file, '');
+  assert.deepEqual(linkDefects(), ['/downloads/worksheet']);
+  fs.rmSync(file);
+  assert.deepEqual(linkDefects(), ['/downloads/worksheet']);
+  fs.writeFileSync(file, 'actual worksheet');
+  fs.writeFileSync(post, fs.readFileSync(post, 'utf8').replace('/posts/%76alid-post', '/posts%2Fvalid-post'));
+  assert.deepEqual(linkDefects(), ['/posts%2Fvalid-post']);
 });

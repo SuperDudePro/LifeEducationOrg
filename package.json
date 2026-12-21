@@ -7,8 +7,8 @@
     "dev": "vite",
     "ask:corpus": "node scripts/build-ask-corpus.mjs",
     "generate:llms": "node scripts/generate-llms.mjs",
-    "build": "npm run test:explorer && npm run validate:redirects && npm run ask:corpus && npm run generate:llms && npm run validate:sitemap && npm run deployment:marker && tsc -b && vite build && npm run generate:routes && npm run validate:site && npm run validate:discovery",
-    "check": "npm run lint && npm run test:redis-health && npm run test:ask && npm run test:indexnow && npm run test:grade-tracker && npm run test:post-contract && npm run validate:post-contract && npm run build",
+    "build": "npm run validate:redirects && npm run ask:corpus && npm run generate:llms && npm run sitemap && npm run deployment:marker && tsc -b && vite build && npm run generate:routes && npm run validate:site && npm run validate:discovery",
+    "check": "npm run lint && npm run test:redis-health && npm run test:ask && npm run test:indexnow && npm run test:grade-tracker && npm run test:post-contract && npm run test:explorer && npm run test:publishing-resource && npm run build && npm run validate:post-contract",
     "lint": "eslint .",
     "preview": "vite preview",
     "test:ask": "NODE_ENV=test node --test test/ask/*.test.mjs",
@@ -28,7 +28,8 @@
     "audit:quality": "node scripts/quality-audit.mjs --check",
     "baseline:quality": "node scripts/quality-audit.mjs --record",
     "test:redis-health": "node --test test/redis-health.test.mjs",
-    "test:grade-tracker": "node --test test/grade-tracker-model.test.mjs"
+    "test:grade-tracker": "node --test test/grade-tracker-model.test.mjs",
+    "test:publishing-resource": "node --test test/publishing-resource.test.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",

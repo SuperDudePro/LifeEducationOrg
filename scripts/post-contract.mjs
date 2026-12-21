@@ -1,3 +1,4 @@
+import { classifyPublicResource, rawPublicPath } from './public-resource.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -155,7 +156,8 @@ function sitemapRoutes(root) {
     [...xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)]
       .map((match) => {
         try {
-          return new URL(match[1]).pathname.replace(/\/+$/, '') || '/';
+          const resource = classifyPublicResource(root, rawPublicPath(match[1]));
+          return resource.kind === 'route' ? resource.decoded.replace(/\/+$/, '') || '/' : '';
         } catch {
           return '';
         }
@@ -166,29 +168,16 @@ function sitemapRoutes(root) {
 
 function localHrefPath(href) {
   if (!href || href.startsWith('#') || /^(?:mailto|tel):/i.test(href)) return null;
+  if (href.startsWith('//')) return undefined;
+  if (href.startsWith('/')) return rawPublicPath(href) ?? undefined;
   try {
-    const url = href.startsWith('/') ? new URL(href, CANONICAL_ORIGIN) : new URL(href);
+    const url = new URL(href);
     if (url.origin === CANONICAL_ORIGIN || url.origin === 'https://lifeeducation.org') {
-      return url.pathname.replace(/\/+$/, '') || '/';
+      return rawPublicPath(href) ?? undefined;
     }
     return false;
   } catch {
     return undefined;
-  }
-}
-
-// Downloadable assets and stand-alone tools are served directly from public/.
-// They are not generated editorial routes, so they must not be added to the
-// sitemap simply to satisfy link validation. Require a real, contained file.
-function publicFileExists(root, pathname) {
-  try {
-    const publicRoot = fs.realpathSync(path.join(root, 'public'));
-    const candidate = fs.realpathSync(path.resolve(publicRoot, '.' + decodeURIComponent(pathname)));
-    const relative = path.relative(publicRoot, candidate);
-    if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return false;
-    return fs.statSync(candidate).isFile();
-  } catch {
-    return false;
   }
 }
 
@@ -376,7 +365,7 @@ export function scanLifeEducation(root = process.cwd()) {
     for (const file of uniqueBodyFiles) checkGeometry('body', file, 'image.body.geometry');
 
     const publishable = value('status') !== 'Draft';
-    const hasContactCta = body.links.some((href) => localHrefPath(href) === '/contact');
+    const hasContactCta = body.links.some((href) => localHrefPath(href)?.replace?.(/\/+$/, '') === '/contact');
     if (publishable && !hasContactCta) add('cta.contact.required', '/contact', 'Post is missing a reader CTA linking to the contact page.');
     for (const href of body.links) {
       const local = localHrefPath(href);
@@ -388,8 +377,12 @@ export function scanLifeEducation(root = process.cwd()) {
         } catch {
           // The malformed case is handled above.
         }
-      } else if (local && routes.size && !routes.has(local) && !publicFileExists(root, local)) {
-        add('link.internal.route', href, `Internal link is absent from the sitemap: ${href}.`);
+      } else if (local) {
+        const resource = classifyPublicResource(root, local);
+        if (resource.kind === 'invalid' || (resource.kind === 'asset' && !resource.source)
+            || (resource.kind === 'route' && routes.size && !routes.has(resource.decoded.replace(/\/+$/, '') || '/'))) {
+          add('link.internal.route', href, `Internal link is neither an existing public file nor a sitemap route: ${href}.`);
+        }
       }
     }
 

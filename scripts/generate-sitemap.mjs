@@ -62,6 +62,12 @@ const urls = [
   ...domainSlugs.map((slug) => ({ loc: `${BASE}/domains/${slug}`, freq: "monthly", pri: "0.7" })),
 ];
 
+const seenUrls = new Set();
+for (const { loc } of urls) {
+  if (seenUrls.has(loc)) throw new Error(`Duplicate sitemap URL: ${loc}`);
+  seenUrls.add(loc);
+}
+
 const body = urls.map((u) =>
   `  <url>\n    <loc>${u.loc}</loc>${overrideDate || u.lastmod ? `\n    <lastmod>${overrideDate || u.lastmod}</lastmod>` : ""}\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.pri}</priority>\n  </url>`
 ).join("\n");
