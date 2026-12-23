@@ -1,9 +1,17 @@
 import { timingSafeEqual } from "node:crypto";
 
-// A single read-only, billable Redis command against the shared Marketplace
-// store (LifeEducation and Our Old Dad). It never reads a key's contents.
+// A read-only Redis probe against the shared Marketplace store (LifeEducation
+// and Our Old Dad); it never reads application key contents. Native scheduled
+// runs separately publish a small fixed-namespace monitoring receipt.
 const HEALTH_KEY = "__wilbert:redis-health:v1";
 const JOB = "wilbert.redis_health";
+// A receipt is separate from the read-only probe. Only the authenticated
+// native cron in its expected UTC window can publish a bounded fixed-key receipt.
+export function receiptKey(at) {
+  const d = new Date(at);
+  if (![1,6,11,16,21,26,31].includes(d.getUTCDate()) || d.getUTCHours() < 13 || d.getUTCHours() >= 15) return null;
+  return "__wilbert:monitor:redis-health:v1:" + d.toISOString().slice(0,10);
+}
 
 function authorized(header, secret) {
   if (typeof secret !== "string" || secret.length < 16 || typeof header !== "string") return false;
@@ -46,10 +54,31 @@ export function createRedisHealthHandler({
 
     const checkedAt = now().toISOString();
     let attempts = 0;
-    const report = (status, reason) => {
+    const report = async (status, reason) => {
       const evidence = { job: JOB, status, checkedAt, attempts, ...(reason ? { reason } : {}) };
       if (status === "ok") logger.info(JSON.stringify(evidence));
       else logger.error(JSON.stringify(evidence));
+      const key = request.headers?.["user-agent"] === "vercel-cron/1.0" ? receiptKey(checkedAt) : null;
+      if (key) {
+        // Use the existing store, a reserved per-slot key and a 14-day TTL.
+        // Do not retry a receipt write or fall back to another credential.
+        try {
+          const writer = env.KV_REST_API_TOKEN;
+          if (!url || !writer) throw Error("receipt_unavailable");
+          const result = await fetcher(url, {
+            method: "POST", headers: { Authorization: "Bearer " + writer, "Content-Type": "application/json" },
+            body: JSON.stringify(["SET",key,JSON.stringify({schema:1,job:JOB,status,checkedAt,attempts}),"EX",1209600]),
+            signal: AbortSignal.timeout(5000), redirect: "error", cache: "no-store",
+          });
+          if (!result.ok) throw Error("receipt_unavailable");
+          const payload = await result.json();
+          if (payload?.error || payload?.result !== "OK") throw Error("receipt_unavailable");
+          logger.info("WILBERT_MONITOR_RECEIPT_RECORDED");
+        } catch {
+          logger.error("WILBERT_MONITOR_RECEIPT_UNAVAILABLE");
+          return response.status(503).json({ok:false,checkedAt,reason:"monitor_receipt_unavailable"});
+        }
+      }
       return response.status(status === "ok" ? 200 : 503).json({
         ok: status === "ok", checkedAt, ...(reason ? { reason } : {}),
       });
