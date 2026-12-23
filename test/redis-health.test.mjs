@@ -13,7 +13,7 @@ const env = {
 const request = { method: "GET", headers: { authorization: "Bearer " + env.CRON_SECRET } };
 const now = () => new Date("2026-12-20T13:00:00.000Z");
 
-function harness({ overrides = {}, fetcher, req = request } = {}) {
+function harness({ overrides = {}, fetcher, req = request, clock = now } = {}) {
   const calls = [];
   const logs = [];
   const res = {
@@ -29,7 +29,7 @@ function harness({ overrides = {}, fetcher, req = request } = {}) {
       return fetcher ? fetcher(...args) : { ok: true, json: async () => ({ result: 0 }) };
     },
     logger: { info: (msg) => logs.push(msg), error: (msg) => logs.push(msg) },
-    now,
+    now: clock,
     delay: async () => {},
   });
   return { run: () => handler(req, res), res, calls, logs };
@@ -149,4 +149,27 @@ test("cron definition invokes the one protected route with at most a five-day ga
     if ((new Date(t).getUTCDate()-1)%5 === 0) dates.push(t);
   }
   for (let i = 1; i < dates.length; i++) assert.ok(dates[i]-dates[i-1] <= 5*86400000);
+});
+
+test("native cron publishes only a bounded reserved receipt after read-only probe", async () => {
+  const clock=()=>new Date("2026-12-26T13:01:00Z");
+  let n=0;
+  const h=harness({clock,req:{...request,headers:{...request.headers,"user-agent":"vercel-cron/1.0"}},fetcher:async()=>({ok:true,json:async()=>({result:++n===1?0:"OK"})})});
+  await h.run();
+  assert.equal(h.res.code,200);
+  assert.equal(h.calls.length,2);
+  assert.equal(h.calls[0][1].headers.Authorization,"Bearer "+env.KV_REST_API_READ_ONLY_TOKEN);
+  assert.equal(h.calls[1][1].headers.Authorization,"Bearer "+env.KV_REST_API_TOKEN);
+  const [op,key,receipt,ex,ttl]=JSON.parse(h.calls[1][1].body);
+  assert.deepEqual([op,key,ex,ttl],["SET","__wilbert:monitor:redis-health:v1:2026-12-26","EX",1209600]);
+  assert.deepEqual(JSON.parse(receipt),{schema:1,job:"wilbert.redis_health",status:"ok",checkedAt:clock().toISOString(),attempts:1});
+});
+test("missing receipt write is a monitoring failure; no retry or secret leak", async()=>{
+  const h=harness({clock:()=>new Date("2026-12-26T13:02:00Z"),req:{...request,headers:{...request.headers,"user-agent":"vercel-cron/1.0"}},overrides:{KV_REST_API_TOKEN:""}});
+  await h.run();assert.equal(h.res.code,503);assert.equal(h.res.body.reason,"monitor_receipt_unavailable");assert.equal(h.calls.length,1);
+});
+test("manual and off-slot requests never publish a receipt",async()=>{
+  for(const req of [request,{...request,headers:{...request.headers,"user-agent":"vercel-cron/1.0"}}]){
+    const h=harness({req});await h.run();assert.equal(h.calls.length,1);
+  }
 });
