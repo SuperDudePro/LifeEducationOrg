@@ -83,7 +83,24 @@ test('T05: malformed email receipts block all subscription work', async () => {
   for (const email of [
     () => json({}), () => json({ id: '' }), () => json({ id: '   ' }), () => json({ id: 123 }),
     () => new Response('<html>OK</html>', { status: 200 }), () => json({ ok: false }),
+    () => json({ id: 'receipt', ok: false }),
+    () => json({ id: 'receipt', error: { name: 'application_error' } }),
+    () => json({ id: 'receipt', name: 'application_error', message: 'failure' }),
+    () => json({ id: 'receipt', statusCode: 500 }),
+    () => json({ id: 'receipt', success: false }),
   ]) unknown(await submit({ body: optIn, responses: { email } }), 502);
+});
+test('contradictory subscription receipts do not confirm preference or initiate dependent writes', async () => {
+  const lookup = await submit({ body: optIn, responses: { lookup: () => json({ id: fixtureContact, unsubscribed: false, ok: false }) } });
+  partial(lookup);
+  assert.deepEqual(callKeys(lookup), ['email', 'lookup']);
+  const created = await submit({ body: optIn, responses: { create: () => json({ id: fixtureContact, error: 'failure' }) } });
+  partial(created);
+  const segment = await submit({ body: optIn, responses: {
+    lookup: () => json({ id: fixtureContact, unsubscribed: false }),
+    segment: () => json({ id: fixtureSegment, name: 'application_error' }),
+  } });
+  partial(segment);
 });
 test('T07: manual retry deterministic normalized byte-identical email and same key', async () => {
   const first = await submit({ body: optIn, responses: { email: () => { throw new Error('fixture interruption'); } } });

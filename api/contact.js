@@ -68,7 +68,11 @@ async function safeJson(response) {
 }
 
 function hasReceipt(body) {
-  return typeof body?.id === "string" && body.id.trim().length > 0;
+  return body !== null && typeof body === "object" && !Array.isArray(body)
+    && typeof body.id === "string" && body.id.trim().length > 0
+    && body.ok !== false && body.success !== false
+    && body.error == null && !PROVIDER_ERRORS.has(body.name)
+    && !(typeof body.statusCode === "number" && body.statusCode >= 400);
 }
 
 function providerErrorName(body) {
@@ -110,7 +114,7 @@ async function recordPreference(email, name, apiKey, segmentId) {
     );
     const receipt = await safeJson(added);
     // The documented response ID is the segment ID, not the contact ID.
-    if (added.ok && receipt?.id === segmentId) return true;
+    if (added.ok && hasReceipt(receipt) && receipt.id === segmentId) return true;
     logFailure(step, added.status, receipt);
     return false;
   } catch {
