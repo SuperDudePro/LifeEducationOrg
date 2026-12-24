@@ -46,3 +46,14 @@ test("ambiguous owner transport failure does not initiate a copy",async()=>{
   assert.equal(response.code,502); assert.match(response.body.error,/could not be confirmed/);
   assert.equal(calls.filter(c=>c.url.includes("resend.com")).length,1);
 });
+
+test("Ask's common parser enforces object bytes, structure and HTTPS origins", async () => {
+  const {readJsonBody, validSameSiteOrigin}=await import("../../api/ask/lib.mjs");
+  for(const body of [null,[], "null","[]","1"]) await assert.rejects(readJsonBody({body}), /invalid-json/);
+  await assert.rejects(readJsonBody({body:{question:"x".repeat(18001)}}),/request-too-large/);
+  await assert.rejects(readJsonBody({body:"x".repeat(18001)}),/request-too-large/);
+  assert.deepEqual(await readJsonBody({body:'{"question":"What is the Floor?"}'}),{question:"What is the Floor?"});
+  assert.equal(validSameSiteOrigin({headers:{host:"fixture.invalid",origin:"http://fixture.invalid"}}),false);
+  assert.equal(validSameSiteOrigin({headers:{host:"fixture.invalid",origin:"https://fixture.invalid"}}),true);
+  assert.equal(validSameSiteOrigin({headers:{host:"fixture.invalid"}}),false);
+});
