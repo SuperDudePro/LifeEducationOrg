@@ -19,8 +19,11 @@ src/
 
 ## Local commands
 
+Use Node 24.x to match the configured Vercel production runtime and site CI.
+Run `npm ci --engine-strict` to fail on incompatible dependency engines.
+
 ```bash
-npm ci
+npm ci --engine-strict
 npm run dev
 npm run check
 npm run build
@@ -28,6 +31,17 @@ npm run lint
 npm run sitemap
 npm run test:ask
 ```
+
+## Dependency maintenance
+
+Keep Dependabot security proposals grouped by development vs production impact.
+Routine dependency version updates are manually batched when there is a concrete
+maintenance benefit; no new scheduled CI job or automatic merge is enabled.
+Use the existing site validation, quality, and production smoke checks; do not
+bypass release approval or security checks. Before opening a batch, run a fresh
+lockfile audit, a clean engine-strict install and the affected local checks.
+Review the lockfile diff for unrelated upgrades. The existing PR audit gate is
+unchanged; investigate moderate findings rather than silently dismissing them.
 
 ## Ask LifeEducation public beta
 
