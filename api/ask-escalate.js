@@ -13,6 +13,9 @@ import {
 } from "./_security.mjs";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Bound this optional public email path even across rotating IPs.
+const ESCALATION_DAILY_LIMIT = 20;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function json(response, status, body) {
   response.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -88,13 +91,25 @@ export default async function handler(request, response) {
     note ? `\nVisitor note:\n${note}` : "",
     transcript ? `\nBounded conversation:\n${transcript}` : "",
   ].filter(Boolean).join("\n");
-  const ownerResponse = await sendEmail(RESEND_API_KEY, {
+  const budget = await durableRateLimit("le:escalate:global:owner", { limit: ESCALATION_DAILY_LIMIT, windowMs: DAY_MS });
+  if (!budget.allowed) {
+    response.setHeader("Retry-After", String(Math.max(1, Math.ceil((budget.resetAt - Date.now()) / 1000))));
+    return json(response, 503, { ok: false, error: "Question forwarding is temporarily unavailable." });
+  }
+
+  let ownerResponse;
+  try {
+    ownerResponse = await sendEmail(RESEND_API_KEY, {
     from: ASK_FROM_EMAIL,
     to: [ASK_TO_EMAIL],
     reply_to: email || undefined,
     subject: "LifeEducation question needs a human answer",
     text,
-  });
+    });
+  } catch {
+    console.error("Ask LifeEducation escalation acceptance could not be confirmed.");
+    return json(response, 502, { ok: false, error: "Question acceptance could not be confirmed. Please avoid sending a duplicate." });
+  }
   if (!ownerResponse.ok) {
     console.error(`Ask LifeEducation escalation failed (${ownerResponse.status}).`);
     return json(response, 502, { ok: false, error: "The question could not be sent." });
@@ -105,12 +120,19 @@ export default async function handler(request, response) {
     if (!copyRate.allowed) {
       return json(response, 200, { ok: true, warning: "Your question was sent, but the email copy could not be delivered." });
     }
-    const copyResponse = await sendEmail(RESEND_API_KEY, {
+    // The owner-send global limit also bounds copies (at most one per escalation).
+    // Once the owner send is accepted, a copy failure cannot turn it into a failed submission.
+    let copyResponse;
+    try {
+      copyResponse = await sendEmail(RESEND_API_KEY, {
       from: ASK_FROM_EMAIL,
       to: [email],
       subject: "Copy of your LifeEducation question",
       text: `Your question was passed to Will.\n\n${question}${note ? `\n\nYour note:\n${note}` : ""}`,
-    });
+      });
+    } catch {
+      return json(response, 200, { ok: true, warning: "Your question was sent, but the email copy could not be delivered." });
+    }
     if (!copyResponse.ok) {
       return json(response, 200, { ok: true, warning: "Your question was sent, but the email copy could not be delivered." });
     }

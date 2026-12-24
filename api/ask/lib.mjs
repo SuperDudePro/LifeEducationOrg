@@ -1,3 +1,5 @@
+import { requestTooLarge, validSameSiteOrigin as sharedOrigin } from "../_security.mjs";
+
 export const LIMITS = Object.freeze({
   questionChars: 1200,
   historyMessages: 8,
@@ -176,29 +178,19 @@ export function getString(body, key, max = Infinity) {
 }
 
 export async function readJsonBody(request) {
-  const declaredSize = Number(request.headers?.["content-length"] || 0);
-  if (declaredSize > LIMITS.requestBytes) throw new Error("request-too-large");
-  if (request.body && typeof request.body === "object") return request.body;
-  if (typeof request.body === "string") {
-    if (Buffer.byteLength(request.body, "utf8") > LIMITS.requestBytes) throw new Error("request-too-large");
-    try {
-      return JSON.parse(request.body);
-    } catch {
-      throw new Error("invalid-json");
-    }
+  if (requestTooLarge(request, LIMITS.requestBytes)) throw new Error("request-too-large");
+  let body = request.body;
+  if (typeof body === "string") {
+    try { body = JSON.parse(body); } catch { throw new Error("invalid-json"); }
   }
-  return {};
+  if (body === undefined) return {};
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid-json");
+  return body;
 }
 
 export function validSameSiteOrigin(request) {
-  const origin = String(request.headers?.origin || "");
-  const host = String(request.headers?.["x-forwarded-host"] || request.headers?.host || "").split(",")[0].trim();
-  if (!origin || !host) return false;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
+  // Ask is browser-only: unlike the shared form helper, require an Origin.
+  return Boolean(request.headers?.origin) && sharedOrigin(request);
 }
 
 export function checkRateLimit(store, key, options = {}) {
