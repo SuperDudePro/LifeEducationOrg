@@ -153,18 +153,6 @@ export default async function handler(request, response) {
     return reject(response, 400, "invalid_attempt_key", "Please refresh the form before trying again.");
   }
 
-  const [ipRate, emailRate] = await Promise.all([
-    durableRateLimit(`le:contact:ip:${clientIp(request)}`, { limit: 8, windowMs: 60 * 60 * 1000 }),
-    email
-      ? durableRateLimit(`le:contact:email:${email}`, { limit: 4, windowMs: 24 * 60 * 60 * 1000 })
-      : Promise.resolve({ allowed: true }),
-  ]);
-  if (!ipRate.allowed || !emailRate.allowed) {
-    response.setHeader("Retry-After", "3600");
-    const unavailable = ipRate.unavailable || emailRate.unavailable;
-    return reject(response, unavailable ? 503 : 429, unavailable ? "rate_unavailable" : "rate_limited",
-      unavailable ? "The form is temporarily unavailable." : "Please wait before sending another message.");
-  }
   if (!name || !email || !message) {
     return reject(response, 400, "validation_error", "Name, email, and message are required.");
   }
@@ -173,6 +161,18 @@ export default async function handler(request, response) {
   }
   if (message.length > 4000 || name.length > 120 || subject.length > 160) {
     return reject(response, 400, "validation_error", "One of the fields is too long.");
+  }
+
+  // An exhausted/unavailable IP must not consume another address's quota.
+  const ipRate = await durableRateLimit(`le:contact:ip:${clientIp(request)}`, { limit: 8, windowMs: 60 * 60 * 1000 });
+  const emailRate = ipRate.allowed
+    ? await durableRateLimit(`le:contact:email:${email}`, { limit: 4, windowMs: 24 * 60 * 60 * 1000 })
+    : { allowed: true };
+  if (!ipRate.allowed || !emailRate.allowed) {
+    response.setHeader("Retry-After", "3600");
+    const unavailable = ipRate.unavailable || emailRate.unavailable;
+    return reject(response, unavailable ? 503 : 429, unavailable ? "rate_unavailable" : "rate_limited",
+      unavailable ? "The form is temporarily unavailable." : "Please wait before sending another message.");
   }
 
   const {

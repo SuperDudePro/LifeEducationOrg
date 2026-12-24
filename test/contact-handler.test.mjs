@@ -162,3 +162,34 @@ test('T10: classified and raw provider error bodies never logged or echoed', asy
   unknown(r, 502);
   assert.ok(!JSON.stringify(r.logs).includes(privateData));
 });
+
+
+test('malformed limiter replies fail closed; denied IP never charges email quota', async () => {
+  for (const payload of [{result:[null,100]}, {result:[false,100]}, {result:['1',100]}, {result:[0,100]}, {result:[1,-1]}, {result:[1]}, {result:[1,100],error:'fixture'}, {result:[1,1.2]}]) {
+    const r = await submit({responses:{kv:()=>json(payload)}});
+    rejected(r,503,'rate_unavailable');
+    assert.equal(r.calls.length,1);
+    assert.deepEqual(callKeys(r),[]);
+  }
+  const denied=await submit({responses:{kv:()=>json({result:[99,100]})}});
+  rejected(denied,429,'rate_limited');
+  assert.equal(denied.calls.length,1);
+  assert.match(denied.calls[0].parsed[3],/:ip:/);
+  const invalid=await submit({body:{email:'invalid'}});
+  rejected(invalid,400,'validation_error');
+  assert.deepEqual(invalid.calls,[]);
+});
+
+test('provider deadline remains active after response headers', async () => {
+  const originalFetch=globalThis.fetch;
+  try {
+    const {fetchWithTimeout}=await import('../api/_security.mjs');
+    globalThis.fetch=async (_url, options)=> {
+      assert.equal(options.redirect,'error');
+      return {signal: options.signal};
+    };
+    const result=await fetchWithTimeout('https://fixture.invalid',{},15);
+    await new Promise(resolve=>setTimeout(resolve,40));
+    assert.equal(result.signal.aborted,true);
+  } finally {globalThis.fetch=originalFetch;}
+});
