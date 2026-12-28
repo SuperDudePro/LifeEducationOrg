@@ -77,3 +77,25 @@ jobs:
       - name: Test shared CLI against LifeEducation fixtures
         working-directory: post-source
         run: node scripts/test-publishing-pr-contract.mjs ../publisher-contract
+
+  astro-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            le-astro/package-lock.json
+      - run: npm ci --engine-strict
+      - run: npm ci --prefix le-astro --engine-strict
+      - run: node le-astro/audit.mjs
+      - run: npx --prefix le-astro playwright install --with-deps chromium
+      - run: node le-astro/deploy.mjs --browser
+        env:
+          POST_CONTRACT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}

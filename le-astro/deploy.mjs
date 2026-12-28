@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {here, root, work, dist, candidate, command, json, digest, sourceCheck} from './common.mjs';
+const browser = process.argv.includes('--browser');
+const env = {...process.env, ASTRO_TELEMETRY_DISABLED:'1', DO_NOT_TRACK:'1', NODE_OPTIONS:'--require='+path.join(here,'offline.cjs')};
+command(process.execPath,[path.join(here,'build.mjs'),...(browser?['--browser']:[])],root,env);
+const proof = json(path.join(work,'approved.json'));
+assert(proof.validatorsPassed && (!browser || proof.browserPassed));
+assert.equal(digest(candidate),proof.candidate); assert.equal(digest(dist),proof.baseline);
+fs.renameSync(dist,path.join(work,'rollback')); fs.renameSync(candidate,dist);
+assert.equal(digest(dist),proof.candidate); sourceCheck();
+console.log('Astro deployment output staged:',proof.routes,'canonical routes; browser:',proof.browserPassed?'verified':'separate CI gate');

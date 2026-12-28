@@ -89,15 +89,15 @@ for (const route of routes) {
         fail(rel(html), 'social preview', 'domain essay uses the generic fallback instead of its dedicated card image');
       }
     }
-    if (!/<h1>[^<]+<\/h1>/.test(routeHtml)) {
+    if (!/<h1(?:\s[^>]*)?>[^<]+<\/h1>/.test(routeHtml)) {
       fail(rel(html), 'static h1', 'post route is missing a crawler-readable H1');
     }
-    const bodyMatch = routeHtml.match(/<div\b[^>]*data-static-post-body[^>]*>([\s\S]*?)<\/div>\s*<\/article>/i);
-    const bodyText = bodyMatch ? visibleText(bodyMatch[1]) : '';
+    const bodyMatch = routeHtml.match(/<(div|section)\b[^>]*data-static-post-body[^>]*>([\s\S]*?)<\/\1>\s*<\/article>/i);
+    const bodyText = bodyMatch ? visibleText(bodyMatch[2]) : '';
     if (bodyText.length < 200) {
       fail(rel(html), 'static body', `crawler-readable post body is too short (${bodyText.length} characters)`);
     }
-    if (bodyMatch?.[1].includes('${')) {
+    if (bodyMatch?.[2].includes('${')) {
       fail(rel(html), 'static body', 'crawler-readable post body contains unresolved template expressions');
     }
   }
