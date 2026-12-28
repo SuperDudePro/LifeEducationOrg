@@ -66,7 +66,14 @@ export function sourceCheck() {
   if (checkout.status === 0) {
     command('git', ['diff', '--exit-code', '--quiet', pin, '--', '.', ':(exclude)public/sitemap.xml', ':(exclude)api/ask/corpus.generated.mjs']);
     const extra = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], {cwd:root,encoding:'utf8'});
-    assert.equal(extra.status, 0); assert.equal(extra.stdout, '', 'Unexpected untracked source');
+    assert.equal(extra.status, 0);
+    // The Vercel build wrapper emits these exact two metadata files before our build.
+    // Never allow any other untracked path or relax the tracked-source check.
+    const platformFiles = new Set(process.env.VERCEL === '1' ? [
+      '.vercel/project.json', '.vercel/static-build/package-manifest.json'
+    ] : []);
+    const unexpected = extra.stdout.split('\n').filter(name => name && !platformFiles.has(name));
+    assert.deepEqual(unexpected, [], 'Unexpected untracked source');
   } else assert(process.env.VERCEL_GIT_COMMIT_SHA === pin, 'Unverified source checkout');
   command('sha256sum', ['-c', 'SOURCE.sha256', '--quiet'], here);
 }
