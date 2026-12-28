@@ -1,3 +1,4 @@
+import {ReaderCommentsMount} from '../shared/comments/ReaderCommentsMount';
 import { useEffect, useState } from "react";
 import { PageShell } from "../components/PageShell";
 import { BackBar } from "../components/BackBar";
@@ -56,6 +57,7 @@ export function PostPage({ slug }: Props) {
           <SharePost title={post.title} excerpt={post.excerpt} url={shareUrl} image={shareImage} />
         </section>
       </article>
+      {post.slug === slug && <ReaderCommentsMount post={post.slug} />}
       {related.length > 0 && <section className="posts-section" aria-labelledby="related-posts-title"><div className="posts-head"><div className="posts-pill">Keep reading</div><h2 className="posts-title" id="related-posts-title">Related field notes</h2></div><div className="post-grid">{related.map((item) => <PostCard key={item.slug} post={item} />)}</div></section>}
     </PageShell>
   );

@@ -28,3 +28,4 @@ public/llms.txt
 
 # Build-generated canonical comment allowlist
 /lib/shared-comments/published.generated.mjs
+/src/shared/comments/published.generated.json

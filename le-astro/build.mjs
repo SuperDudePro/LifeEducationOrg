@@ -10,7 +10,7 @@ import { verify } from './verify.mjs';
 import { browserTests } from './browser.mjs';
 import {emitLogin,siteLoginOptions} from '../scripts/shared-comments/emit-login.mjs';
 const requireRoot = createRequire(path.join(root, 'package.json'));
-command(process.execPath,['--test','lib/shared-comments/site-runtime/site-runtime.test.mjs','lib/shared-comments/site-runtime/deployment.test.mjs'],root);
+command(process.execPath,['--test','lib/shared-comments/site-runtime/site-runtime.test.mjs','lib/shared-comments/site-runtime/deployment.test.mjs','lib/shared-comments/site-runtime/reader-client.test.mjs'],root);
 const vite = await import(pathToFileURL(requireRoot.resolve('vite')).href);
 const viteBuild = vite.build || vite.default?.build;
 assert.equal(typeof viteBuild, 'function', 'Root project Vite build API unavailable');
