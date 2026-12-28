@@ -3,7 +3,8 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import {live as publisher} from '../publisher/announce/site-binding.mjs';
-import { origin, work, candidate, read, json, inventory, safePath, hash, normalize, routeFile, save } from './common.mjs';
+import { root, origin, work, candidate, read, json, inventory, safePath, hash, normalize, routeFile, save } from './common.mjs';
+import {verifyLogin,siteLoginOptions} from '../scripts/shared-comments/emit-login.mjs';
 export const clean = value => (value || '').replace(/[\u200b\u00ad]/g, '').replace(/\s+/g, ' ').trim();
 function text(node) {
   const copy = node.cloneNode(true);
@@ -26,6 +27,8 @@ function getFile(url) {
   return null;
 }
 export function verify({ routes, plan, baseline, excluded, client, catalog }) {
+  const loginFiles=new Set(verifyLogin(siteLoginOptions(root,candidate)));
+  assert(!routes.some(route=>route.path==='/comments-login'),'Login is not an editorial route');
   const output = inventory(candidate);
   const changed = new Set(plan.map(item => item.file));
   for (const [file, sum] of Object.entries(baseline)) {
@@ -33,7 +36,7 @@ export function verify({ routes, plan, baseline, excluded, client, catalog }) {
     if (!changed.has(file)) assert.equal(output[file], sum, 'Baseline byte change: ' + file);
   }
   for (const file of Object.keys(output)) {
-    if (!(file in baseline) && !changed.has(file)) assert(/^le-(?:assets|media)\//.test(file), 'Unexpected generated file ' + file);
+    if (!(file in baseline) && !changed.has(file)) assert(loginFiles.has(file)||/^le-(?:assets|media)\//.test(file), 'Unexpected generated file ' + file);
     if (file.startsWith('le-media/')) assert.equal(path.basename(file).split('.')[0], output[file], 'Media hash mismatch');
   }
   assert(output[client], 'Missing hydration entry');

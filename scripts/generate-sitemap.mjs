@@ -1,3 +1,4 @@
+import { writeCommentsManifest } from './comments-manifest.mjs';
 import { readFileSync, readdirSync, writeFileSync } from "fs";
 import { join } from "path";
 
@@ -74,4 +75,5 @@ const body = urls.map((u) =>
 
 const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 writeFileSync("public/sitemap.xml", xml);
+writeCommentsManifest(xml, { origin: 'https://www.lifeeducation.org', prefix: '/posts/' });
 console.log(`sitemap.xml written: ${urls.length} URLs`);
