@@ -8,7 +8,9 @@ import { sitemap, planFor, assertHosting } from './prepare.mjs';
 import { leTransform } from './transform.mjs';
 import { verify } from './verify.mjs';
 import { browserTests } from './browser.mjs';
+import {emitLogin,siteLoginOptions} from '../scripts/shared-comments/emit-login.mjs';
 const requireRoot = createRequire(path.join(root, 'package.json'));
+command(process.execPath,['--test','lib/shared-comments/site-runtime/site-runtime.test.mjs','lib/shared-comments/site-runtime/deployment.test.mjs'],root);
 const vite = await import(pathToFileURL(requireRoot.resolve('vite')).href);
 const viteBuild = vite.build || vite.default?.build;
 assert.equal(typeof viteBuild, 'function', 'Root project Vite build API unavailable');
@@ -127,6 +129,7 @@ for (const item of plan) {
 const expectedAstroHtml = new Set(plan.map(item => routeFile(astroOut, item.path)));
 for (const file of files(astroOut).filter(name => name.endsWith('.html'))) assert(expectedAstroHtml.has(file), 'Unexpected Astro HTML ' + file);
 console.log('5. Checking complete SSR bodies, canonical metadata, assets, links and discovery bytes');
+emitLogin(siteLoginOptions(root,candidate));
 const report = verify({ routes, plan, baseline, excluded, client, catalog });
 assert.equal(report.filter(r => r.path.startsWith('/posts/')).length, postRoutes.size);
 assert.equal(report.filter(r => r.path.startsWith('/domains/')).length, [...appRoutes].filter(p => p.startsWith('/domains/')).length);

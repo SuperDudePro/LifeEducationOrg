@@ -25,3 +25,6 @@ dist-ssr
 quality-report.json
 public/deployment.json
 public/llms.txt
+
+# Build-generated canonical comment allowlist
+/lib/shared-comments/published.generated.mjs
