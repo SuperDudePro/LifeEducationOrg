@@ -78,6 +78,8 @@ for(const site of ['OOD','LE']){
 test('actual static markup is mandatory, script-only content and duplicate canonicals rejected',()=>{
  const url='https://ourolddad.com/post/new-post',head='<html><head><link rel="canonical" href="'+url+'"/></head>',a='<article data-static-post><header><h1>Title</h1></header><p>Body</p></article>';
  assert.equal(live.article(head+'<body>'+a+'</body></html>',url).title,'Title');
+ assert.equal(live.article(head+'<body>'+a.replace('<h1>Title</h1>','<section><div><h1 class="doc-title">Title</h1></div></section>')+'</body></html>',url).title,'Title');
+ assert.throws(()=>live.article(head+'<body>'+a.replace('Title</h1>','Title</h1><h1>Duplicate</h1>')+'</body></html>',url));
  for(const html of [head+'<body><script>'+a+'</script></body></html>',head+'<body><article data-static-post><header><h1>Title</h1></header></article></body></html>',head.replace('</head>','<link rel="canonical" href="'+url+'"/></head>')+a+'</html>'])assert.throws(()=>live.article(html,url));
 });
 import { qualifyProductionOIDC } from './post-announcements-client.mjs';

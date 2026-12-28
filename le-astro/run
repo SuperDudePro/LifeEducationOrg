@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+D=$PWD/le-astro
+PIN=$(git rev-parse HEAD)
+[ "$(node -p 'process.versions.node.split(`.`)[0]')" = 24 ] || { echo 'Node 24 required' >&2; exit 1; }
+[ "$(git rev-parse --show-toplevel)" = "$PWD" ]
+git cat-file -e "$PIN^{commit}"
+git diff --quiet "$PIN" -- . ':(exclude)public/sitemap.xml' ':(exclude)api/ask/corpus.generated.mjs' || { echo 'Unexpected tracked source' >&2; exit 1; }
+[ -z "$(git ls-files --others --exclude-standard -- . ':(exclude)le-astro')" ] || { echo 'Unexpected untracked source' >&2; exit 1; }
+(cd "$D" && sha256sum -c SOURCE.sha256 >/dev/null)
+for f in "$D/.work" "$D/node_modules" "$PWD/dist"; do [ ! -L "$f" ] || { echo "Refusing symlink $f" >&2; exit 1; }; done
+mkdir "$D/.lock" || { echo 'Candidate operation already locked' >&2; exit 1; }
+trap 'rmdir "$D/.lock"' EXIT
+export ASTRO_TELEMETRY_DISABLED=1
+export DO_NOT_TRACK=1
+export CI=1
+export TZ=UTC
+export LC_ALL=C
+export npm_config_fund=false
+export npm_config_update_notifier=false
+export npm_config_audit=false
+unset NODE_OPTIONS || true
+case "${1:-}" in
+  deps)
+    npm ci --no-audit --no-fund
+    if [ -f "$D/package-lock.json" ]; then
+      (cd "$D" && npm ci --no-audit --no-fund)
+    else
+      (cd "$D" && npm install --no-audit --no-fund --save-exact)
+    fi
+    (cd "$D" && ./node_modules/.bin/playwright install chromium)
+    node "$D/audit.mjs"
+    ;;
+  audit)
+    node "$D/audit.mjs"
+    ;;
+  check|test)
+    [ ! -e "$D/.work/rollback" ] || { echo 'Rollback the staged release first' >&2; exit 1; }
+    node "$D/audit.mjs"
+    export NODE_OPTIONS="--require=$D/offline.cjs"
+    if [ "$1" = check ]; then
+      npm run check
+    else
+      node "$D/build.mjs" --browser
+    fi
+    ;;
+  stage)
+    [ "$#" = 2 ] || { echo 'Supply the reviewed candidate SHA-256' >&2; exit 1; }
+    node "$D/audit.mjs"
+    export NODE_OPTIONS="--require=$D/offline.cjs"
+    node "$D/release.mjs" stage "$2"
+    ;;
+  rollback)
+    node "$D/release.mjs" rollback
+    ;;
+  *) echo 'Usage: bash le-astro/run deps|audit|check|test|stage SHA256|rollback' >&2; exit 2;;
+esac

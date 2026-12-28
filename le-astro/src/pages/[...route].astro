@@ -1,0 +1,20 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+export const prerender = true;
+export function getStaticPaths() {
+  const plan = JSON.parse(fs.readFileSync(path.resolve('.work/plan.json'), 'utf8'));
+  return plan.map((item) => ({ params: { route: item.path === '/' ? undefined : item.path.slice(1) }, props: { item } }));
+}
+const { item } = Astro.props;
+const entry = pathToFileURL(path.resolve('.work/ssr/render.mjs')).href;
+const renderer = await import(/* @vite-ignore */ entry);
+const result = await renderer.render(item.path, item.marker);
+if (!result.html || !result.html.trim()) throw new Error('Empty React SSR: ' + item.path);
+result.html = result.html.replace(/<article data-static-post=""(?=[\s>])/g, "<article data-static-post");
+const documentHtml = item.before + result.html + item.after;
+fs.mkdirSync(path.resolve('.work/proofs'), { recursive: true });
+fs.writeFileSync(path.resolve('.work/proofs', item.key + '.json'), JSON.stringify(result));
+return new Response(documentHtml, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+---

@@ -52,9 +52,10 @@ export const live={
     const matches=[...clean.matchAll(/<article\s+data-static-post(?:\s[^>]*)?>([\s\S]*?)<\/article\s*>/gi)];
     need(matches.length===1,'static-article');
     const article=matches[0][1];
-    const header=article.match(/^\s*<header\b[^>]*>\s*<h1\b[^>]*>([\s\S]*?)<\/h1\s*>[\s\S]*?<\/header\s*>([\s\S]*)$/i);
-    need(header&&plain(header[1]).length>0&&plain(header[2]).length>0,'static-article-content');
-    return {staticArticle:true,canonicalUrl:expectedUrl,title:plain(header[1])};
+    const header=article.match(/^\s*<header\b[^>]*>([\s\S]*?)<\/header\s*>([\s\S]*)$/i);
+    const headings=header?[...header[1].matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/gi)]:[];
+    need(header&&headings.length===1&&plain(headings[0][1]).length>0&&plain(header[2]).length>0,'static-article-content');
+    return {staticArticle:true,canonicalUrl:expectedUrl,title:plain(headings[0][1])};
   }
 };
 // The only credential/URL authority is the existing site's trusted Vercel

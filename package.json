@@ -32,7 +32,8 @@
     "test:publishing-resource": "node --test test/publishing-resource.test.mjs",
     "test:contact": "node --test test/contact-handler.test.mjs",
     "test:llms-integrity": "node --test scripts/lellm.test.mjs",
-    "validate:llms-integrity": "node scripts/validate-llms-integrity.mjs"
+    "validate:llms-integrity": "node scripts/validate-llms-integrity.mjs",
+    "build:astro:deploy": "npm ci --prefix le-astro --no-audit --no-fund && node le-astro/deploy.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",
