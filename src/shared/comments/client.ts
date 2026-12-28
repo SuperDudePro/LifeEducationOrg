@@ -68,9 +68,12 @@ export function sanitizePlainText(
 ): string {
   const normalized = input.replace(/\r\n?/g, '\n');
   // Strip C0/C1 control characters except \n (when permitted) and \t -> space.
-  const stripped = normalized
-    .replace(/\t/g, ' ')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+  const stripped = Array.from(normalized, char => {
+    const code = char.charCodeAt(0);
+    if (code === 9) return ' ';
+    if ((code < 32 && code !== 10) || code === 127) return '';
+    return char;
+  }).join('');
 
   const formatted = options.allowNewlines ? stripped : stripped.replace(/\n+/g, ' ');
   return formatted.slice(0, maxLength);
@@ -204,7 +207,7 @@ export function createCommentsClient(endpoint = '/api/comments'): CommentsClient
   const post = createPost();
   const erase = createEraser(post, () => {});
   async function parseResponse<T extends Record<string, unknown>>(res: Response): Promise<ApiResult<T>> {
-    let data: Record<string, unknown> | null = null;
+    let data: Record<string, unknown> | null;
     try {
       data = (await res.json()) as Record<string, unknown>;
     } catch {

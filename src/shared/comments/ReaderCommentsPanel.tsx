@@ -226,17 +226,20 @@ export function ReaderCommentsPanel({
   // Client-only hydration effect: zero network activity during Astro SSR.
   useEffect(() => {
     if (!allowlisted || !cleanPost) return;
-    setHydrated(true);
-
-    void fetchApprovedPage(null, false);
-    void (async () => {
+    let cancelled = false;
+    // Defer the browser-only initialization until after React's effect setup.
+    void Promise.resolve().then(async () => {
+      if (cancelled) return;
+      setHydrated(true);
+      void fetchApprovedPage(null, false);
       const sess = await refreshSession();
-      if (sess.user && sess.csrf) {
+      if (!cancelled && sess.user && sess.csrf) {
         await fetchOwnPage(sess.csrf, null, false);
       }
-    })();
+    });
 
     return () => {
+      cancelled = true;
       listAbortRef.current?.abort();
       signInAbortRef.current?.abort();
       composerAbortRef.current?.abort();
