@@ -101,7 +101,7 @@ for (const path of config.routes) {
 }
 
 // A missing client bundle can leave metadata intact but break every interactive page.
-const moduleTag = [...homeHead.matchAll(/<script\b[^>]*type=["']module["'][^>]*>/gi)].map(([tag]) => attributes(tag)).find((tag) => tag.src?.startsWith('/assets/'));
+const moduleTag = [...homeHead.matchAll(/<script\b[^>]*type=["']module["'][^>]*>/gi)].map(([tag]) => attributes(tag)).find((tag) => /^\/(?:assets|le-assets|_astro)\/[a-zA-Z0-9._-]+\.js$/.test(tag.src || ''));
 assert.ok(moduleTag, 'home page has no client module');
 const asset = await get(`${origin}${moduleTag.src}`);
 assert.equal(asset.status, 200, `client module returned HTTP ${asset.status}`);
