@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 import {live as publisher} from '../publisher/announce/site-binding.mjs';
 import { root, origin, work, candidate, read, json, inventory, safePath, hash, normalize, routeFile, save } from './common.mjs';
 import {verifyLogin,siteLoginOptions} from '../scripts/shared-comments/emit-login.mjs';
+import {verifyCommentInventory,verifyArticleCommentMount} from '../scripts/shared-comments/verify-article-mounts.mjs';
 export const clean = value => (value || '').replace(/[\u200b\u00ad]/g, '').replace(/\s+/g, ' ').trim();
 function text(node) {
   const copy = node.cloneNode(true);
@@ -41,6 +42,8 @@ export function verify({ routes, plan, baseline, excluded, client, catalog }) {
   }
   assert(output[client], 'Missing hydration entry');
   const published = new Set(routes.map(route => route.path));
+  const commentEligible=verifyCommentInventory({site:'le',root,paths:routes.map(r=>r.path)});
+  const commentsEnabled=process.env.VITE_COMMENTS_ENABLED==='true';
   const drafts = new Set(catalog.filter(m => m.draft).map(m => m.slug));
   const IDs = new Map();
   const fragments = [];
@@ -52,6 +55,7 @@ export function verify({ routes, plan, baseline, excluded, client, catalog }) {
     const html = read(file);
     const dom = new JSDOM(html, { url: origin + route.path });
     const doc = dom.window.document;
+    verifyArticleCommentMount({site:'le',path:route.path,doc,eligible:commentEligible,enabled:commentsEnabled});
     const item = planned.get(route.path);
     assert(doc.body && clean(doc.body.textContent), 'Empty HTML body: ' + route.path);
     const ids = new Set();
@@ -152,6 +156,7 @@ export function verify({ routes, plan, baseline, excluded, client, catalog }) {
   for (const [file, value] of Object.entries(output)) {
     if (file.startsWith('le-assets/')) assert.equal(hash(fs.readFileSync(safePath(candidate, file))), value);
   }
+  console.log('Comments mounts verified: '+commentEligible.size+' canonical articles, public build '+(commentsEnabled?'enabled':'disabled'));
   save(path.join(work, 'static-report.json'), report);
   return report;
 }

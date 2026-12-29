@@ -587,7 +587,7 @@ export function ReaderCommentsPanel({
   }
 
   return (
-    <section className="sc-root" aria-labelledby={`${baseId}-heading`}>
+    <section className="sc-root" data-comment-post={cleanPost} aria-labelledby={`${baseId}-heading`}>
       <header className="sc-header">
         <h2 id={`${baseId}-heading`} className="sc-heading">
           Reader Comments
