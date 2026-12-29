@@ -108,6 +108,7 @@ export function ReaderCommentsPanel({
   const [comments, setComments] = useState<PublicComment[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingList, setLoadingList] = useState(false);
+  const [listReady, setListReady] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const listAbortRef = useRef<AbortController | null>(null);
 
@@ -182,6 +183,7 @@ export function ReaderCommentsPanel({
       const controller = new AbortController();
       listAbortRef.current = controller;
       setLoadingList(true);
+      setListReady(false);
       setListError(null);
 
       const res = await api.listApproved({
@@ -202,6 +204,7 @@ export function ReaderCommentsPanel({
         return [...prev, ...res.comments.filter((c) => !existing.has(c.id))];
       });
       setNextCursor(res.nextCursor);
+      setListReady(true);
     },
     [api, cleanPost]
   );
@@ -611,7 +614,7 @@ export function ReaderCommentsPanel({
             <button type="button" className="sc-btn-link" disabled={accountBusy !== null || eraseLocked} onClick={() => setEraseOpen(true)}>Erase my comment account</button>
           </div>
         ) : (
-          hydrated &&
+          hydrated && listReady && !listError &&
           (
             <button
               type="button"
@@ -657,7 +660,7 @@ export function ReaderCommentsPanel({
       )}
 
       {/* Passwordless email challenge */}
-      {!user && showSignIn && (
+      {!user && listReady && !listError && showSignIn && (
         <div className="sc-card">
           {signInSent ? (
             <div role="status" aria-live="polite">
@@ -882,7 +885,7 @@ export function ReaderCommentsPanel({
         <p className="sc-empty" role="status">
           {hydrated ? 'Loading comments…' : 'Comments load in your browser.'}
         </p>
-      ) : threads.topLevel.length === 0 ? (
+      ) : !listReady && threads.topLevel.length === 0 ? null : threads.topLevel.length === 0 ? (
         <p className="sc-empty">No approved comments yet.</p>
       ) : (
         <ul className="sc-list">
