@@ -10,7 +10,8 @@
   visibility: hidden;
   transform: translateY(14px);
   pointer-events: none;
-  transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+  /* Keep contrast stable as the navigation appears; only the position animates. */
+  transition: transform 160ms ease;
 }
 
 .long-post-nav--visible {
