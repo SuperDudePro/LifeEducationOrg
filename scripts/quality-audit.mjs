@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { createReport, scanState as auditState, scanDisclosures, finishReport } from './quality-contract.mjs';
 import { testContactBrowser } from './test-contact-browser.mjs';
 import { testGradeTrackerBrowser } from './test-grade-tracker-browser.mjs';
 
@@ -54,7 +55,8 @@ let serverError = '';
 server.stderr.on('data', (part) => { serverError += part; });
 const axeSource = readFileSync(join(root, 'node_modules/axe-core/axe.min.js'), 'utf8');
 const failures = [];
-const report = { site: JSON.parse(readFileSync(join(root, 'package.json'))).name, sizes, routes: [] };
+const report = createReport({root, site: JSON.parse(readFileSync(join(root, 'package.json'))).name, sizes, failures, coverage: 'configured desktop and representative mobile routes'});
+const scanState = (page, label, state) => auditState(page, label, state, failures);
 try {
   let ready = false;
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -82,9 +84,7 @@ try {
         assert.equal(response?.status(), 200, `${path}: route failed`);
         await page.locator('main').first().waitFor();
         await page.addScriptTag({ content: axeSource });
-        const result = await page.evaluate(() => window.axe.run(document, {
-          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
-        }));
+        const initial = await scanState(page, path, 'initial');
         const metrics = await page.evaluate(() => {
           const nav = performance.getEntriesByType('navigation')[0];
           const paints = performance.getEntriesByType('paint');
@@ -108,10 +108,9 @@ try {
           return { label: el?.textContent?.trim().slice(0, 80), visible: Boolean(rect && rect.width && rect.height && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0') };
         });
         if (!keyboard.visible) failures.push(`${path}: first keyboard target is not visible`);
-        const violations = result.violations.map((item) => ({ id: item.id, impact: item.impact, nodes: item.nodes.map((node) => node.target) }));
-        for (const violation of violations.filter((item) => ['critical', 'serious'].includes(item.impact)))
-          failures.push(`${path}: ${violation.impact} ${violation.id} (${violation.nodes.length} nodes)`);
-        report.routes.push({ path, metrics, keyboard, violations, incomplete: result.incomplete.map((item) => item.id) });
+        const violations = initial.violations;
+        const states = [initial, ...await scanDisclosures(page, path, failures)];
+        report.routes.push({ path, viewport: 'desktop', metrics, keyboard, violations, incomplete: initial.incomplete, states });
         console.log(`${path}: axe ${violations.length} violations, FCP ${metrics.fcpMs}ms, LCP ${metrics.lcpMs}ms, CLS ${metrics.cls}`);
       } catch (error) { failures.push(`${path}: ${error.message}`); }
       finally { await page.close(); }
@@ -124,6 +123,8 @@ try {
         const response = await page.goto(`${origin}${path}`, { waitUntil: 'networkidle', timeout: 30000 });
         assert.equal(response?.status(), 200, `${path}: mobile route failed`);
         await page.locator('main').first().waitFor();
+        await page.addScriptTag({content: axeSource});
+        const states = [await scanState(page, path + ' mobile', 'initial')];
         const state = await page.evaluate(() => ({
           viewport: window.innerWidth,
           documentWidth: document.documentElement.scrollWidth,
@@ -148,6 +149,8 @@ try {
           const expanded = page.getByRole('button', { name: 'Close menu' });
           if (await expanded.getAttribute('aria-expanded') !== 'true') failures.push(`${path}: mobile menu did not expand`);
           if (!(await page.locator('#site-nav-mobile-links').getByRole('link', { name: 'By 18' }).isVisible())) failures.push(`${path}: By 18 unavailable in mobile menu`);
+          states.push(await scanState(page, path + ' mobile', 'compact-nav-open'));
+          await expanded.click();
         }
         if (path === '/posts') {
           const search = page.getByRole('textbox', { name: 'Search posts' });
@@ -157,7 +160,8 @@ try {
           if (await search.inputValue()) failures.push('Archive: clear filters left query text');
         }
 
-        report.routes.push({ path, viewport: '390px mobile', state });
+        states.push(...await scanDisclosures(page, path + ' mobile', failures));
+        report.routes.push({ path, viewport: '390px mobile', state, states });
         console.log(`${path}: mobile width ${state.documentWidth}/${state.viewport}px, images ${state.brokenImages.length} broken`);
       } catch (error) { failures.push(`${path}: mobile ${error.message}`); }
       finally { await page.close(); }
@@ -167,9 +171,13 @@ try {
     try { report.gradeTracker = await testGradeTrackerBrowser({ browser, origin, axeSource }); }
     catch (error) { failures.push('Grade tracker regression: ' + error.stack); }
   } finally { await browser.close(); }
+} catch (error) {
+  failures.push(`Audit infrastructure: ${error.message}`);
+  throw error;
 } finally {
   try { process.kill(-server.pid); } catch { /* preview already exited */ }
+  finishReport(report, routes.length + 10);
   writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
 }
 if (failures.length) { console.error(failures.join('\n')); process.exitCode = 1; }
-else console.log('Accessibility and built-asset regression checks passed. Review timing trends and manual checklist in docs/quality-baseline.md.');
+else if (report.status === 'PASS') console.log('Accessibility and built-asset regression checks passed. Review timing trends and manual checklist in docs/quality-baseline.md.');
