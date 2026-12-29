@@ -42,6 +42,8 @@ const shared = {
   configFile: false,
   publicDir: false,
   envFile: false,
+  // Keep SSR and hydrated client on the same explicit public UI build mode.
+  define: { 'import.meta.env.VITE_COMMENTS_ENABLED': JSON.stringify(process.env.VITE_COMMENTS_ENABLED==='true'?'true':'false') },
   mode: 'production',
   base: '/',
   resolve: { alias: { '@': path.join(root, 'src') }, dedupe: ['react', 'react-dom'] },

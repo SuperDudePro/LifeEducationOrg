@@ -4,6 +4,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { candidate, work, routeFile, safePath, save } from './common.mjs';
+import {commentBrowserProbe} from '../scripts/shared-comments/browser-comment-probe.mjs';
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.xml': 'application/xml', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain', '.pdf': 'application/pdf' };
 function serve(req, res) {
   try {
@@ -112,11 +113,14 @@ export async function browserTests(report, excludedSlugs) {
   const results = [];
   const errors = [];
   const calls = [];
+  const commentsEnabled=process.env.VITE_COMMENTS_ENABLED==='true';
+  const probe=commentBrowserProbe({base,site:'le',paths:report.map(r=>r.path),enabled:commentsEnabled});
   try {
     browser = await chromium.launch({ headless: true, ...(process.env.LE_CHROME ? {executablePath:process.env.LE_CHROME} : {}), args: ['--disable-background-networking', '--disable-component-update', '--disable-default-apps', '--no-first-run'] });
     async function context(options = {}) {
       const ctx = await browser.newContext({ locale: 'en-US', timezoneId: 'UTC', reducedMotion: 'reduce', serviceWorkers: 'block', ...options });
       await ctx.route('**/*', async route => {
+        if(await probe.intercept(route))return;
         const req = route.request();
         const url = new URL(req.url());
         if (url.pathname.startsWith('/api/')) {
@@ -144,6 +148,7 @@ export async function browserTests(report, excludedSlugs) {
       });
     }
     async function visit(page, item, expected = 200, requested = item.path) {
+      const before=probe.calls.length;
       const response = await page.goto(base + requested, { waitUntil: 'domcontentloaded' });
       assert.equal(response?.status(), expected, 'Unexpected HTTP status for ' + requested);
       await page.waitForFunction(() => document.documentElement.dataset.leHydrated === 'true' || document.documentElement.dataset.leHydrationError === 'true', null, { timeout: 20000 });
@@ -160,6 +165,7 @@ export async function browserTests(report, excludedSlugs) {
       }
       const scripts = await page.locator('script[src]').evaluateAll(nodes => nodes.map(n => n.src).filter(src => /googletagmanager\.com\/gtag\/js|google-analytics\.com\/analytics\.js/.test(src)));
       assert(scripts.length <= 1, 'Duplicate hydrated analytics');
+      await probe.verify(page,item.path,before);
       assert.deepEqual(errors, [], 'Browser errors at ' + requested);
     }
     const nojs = await context({ javaScriptEnabled: false });
@@ -204,6 +210,19 @@ export async function browserTests(report, excludedSlugs) {
     }
     const missing = report.find(i => i.path === '/404');
     for (const url of ['/__le_candidate_missing__', '/posts/__le_candidate_missing__', '/domains/__le_candidate_missing__', ...excludedSlugs.map(s => '/posts/' + s)]) await visit(page, missing, 404, url);
+    if(commentsEnabled){
+      const articles=report.filter(r=>r.path.startsWith('/posts/'));
+      assert(articles.length>=2,'Insufficient article fixtures');
+      const first=articles[0];await visit(page,first);
+      const other=await page.locator('a[href^="/posts/"]').filter({visible:true}).evaluateAll((nodes,current)=>nodes.map(n=>n.getAttribute('href')).find(h=>h!==current),first.path);
+      assert(articles.some(r=>r.path===other),'No related article navigation target');
+      let before=probe.calls.length;
+      await page.locator('a[href="'+other+'"]:visible').first().click();
+      await page.waitForURL(base+other);await probe.verify(page,other,before);
+      before=probe.calls.length;await page.goBack({waitUntil:'load'});await page.waitForURL(base+first.path);
+      // Back/forward cache may restore the previously verified panel without fetch.
+      await probe.verify(page,first.path,before,{allowCached:true});
+    }
     await desktop.close();
     const mobile = await context({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
     const narrow = await mobile.newPage();
@@ -245,6 +264,7 @@ export async function browserTests(report, excludedSlugs) {
       }
     }
     await mobile.close();
+    probe.assertNoViolations();
     assert.deepEqual(errors, []);
     assert(calls.some(c => c.path === '/api/ask') && calls.some(c => c.path === '/api/contact'));
     save(path.join(work, 'browser-report.json'), { results, mockedRequests: calls.map(c => ({ path: c.path, method: c.method })), mobileRoutes: [...mobileRoutes], errors });
